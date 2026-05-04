@@ -11,6 +11,7 @@ import {
   upsertHealthEntry, deleteHealthEntry, getUserHealthEntries,
   upsertProgressPhoto, deleteProgressPhoto, getUserProgressPhotos,
   upsertNutritionGoals, getUserNutritionGoals, upsertNutritionLog, deleteNutritionLog, getUserNutritionLogs,
+  upsertProgram, deleteProgram, getGymPrograms,
   subscribeToGymWorkouts, subscribeToGymLogs,
 } from '../lib/supabase'
 
@@ -433,7 +434,7 @@ function reducer(state, action) {
     case 'ADD_PROGRAM': {
       const currentUser = state.users.find(u => u.id === state.currentUserId)
       const program = {
-        id: 'prog-' + Date.now(),
+        id: action.id || ('prog-' + Date.now()),
         name: action.name,
         description: action.description || '',
         totalWeeks: action.totalWeeks || 12,
@@ -458,7 +459,7 @@ function reducer(state, action) {
 
     case 'ADD_PROGRAM_WORKOUT': {
       const pw = {
-        id: 'pw-' + Date.now(),
+        id: action.pwId || ('pw-' + Date.now()),
         day: action.day,
         title: action.title,
         exercises: action.exercises,
@@ -995,7 +996,22 @@ function reducer(state, action) {
         ...remoteNutritionLogs,
       ]
 
-      return { ...state, users, gyms, workouts, workoutLogs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs, currentUserId: p.id }
+      // Replace gym programs
+      const remotePrograms = (action.programs || []).map(prog => ({
+        id: prog.id,
+        gymId: prog.gym_id,
+        createdBy: prog.created_by,
+        name: prog.name,
+        description: prog.description || '',
+        totalWeeks: prog.total_weeks || 12,
+        weeks: prog.weeks || {},
+        createdAt: prog.created_at,
+      }))
+      const programs = gymId
+        ? [...state.programs.filter(p => p.gymId !== gymId), ...remotePrograms]
+        : state.programs
+
+      return { ...state, users, gyms, workouts, workoutLogs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs, programs, currentUserId: p.id }
     }
 
     case 'HYDRATE_USER': {
@@ -1030,18 +1046,20 @@ async function hydrateFromSupabase(userId, dispatch) {
   const { data: profile, error } = await getProfile(userId)
   if (error || !profile) return
 
-  let gym = null, workouts = [], logs = [], members = []
+  let gym = null, workouts = [], logs = [], members = [], programs = []
   if (profile.gym_id) {
-    const [gymRes, workoutsRes, logsRes, membersRes] = await Promise.all([
+    const [gymRes, workoutsRes, logsRes, membersRes, programsRes] = await Promise.all([
       getGymById(profile.gym_id),
       getGymWorkouts(profile.gym_id),
       getGymLogs(profile.gym_id),
       getGymMembers(profile.gym_id),
+      getGymPrograms(profile.gym_id),
     ])
     gym = gymRes.data
     workouts = workoutsRes.data || []
     logs = logsRes.data || []
     members = membersRes.data || []
+    programs = programsRes.data || []
   }
 
   // Fetch this user's personal data (habits, health, photos)
@@ -1060,7 +1078,7 @@ async function hydrateFromSupabase(userId, dispatch) {
   const nutritionGoals = nutritionGoalsRes.data || null
   const nutritionLogs = nutritionLogsRes.data || []
 
-  dispatch({ type: 'HYDRATE', profile, gym, workouts, logs, members, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs })
+  dispatch({ type: 'HYDRATE', profile, gym, workouts, logs, members, programs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs })
 }
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
@@ -1133,6 +1151,12 @@ export function AppProvider({ children }) {
     }
     if (a.type === 'ADD_NUTRITION_LOG' && !a.id) {
       a = { ...a, id: 'nlog-' + Date.now() + '-' + Math.random().toString(36).slice(2) }
+    }
+    if (a.type === 'ADD_PROGRAM' && !a.id) {
+      a = { ...a, id: 'prog-' + Date.now() }
+    }
+    if (a.type === 'ADD_PROGRAM_WORKOUT' && !a.pwId) {
+      a = { ...a, pwId: 'pw-' + Date.now() }
     }
 
     dispatch(a) // immediate local update
@@ -1245,6 +1269,68 @@ export function AppProvider({ children }) {
         case 'DELETE_NUTRITION_LOG':
           await deleteNutritionLog(a.logId)
           break
+        case 'ADD_PROGRAM': {
+          await upsertProgram({
+            id: a.id,
+            gymId: me?.gymId || null,
+            createdBy: s.currentUserId,
+            name: a.name,
+            description: a.description || '',
+            totalWeeks: a.totalWeeks || 12,
+            weeks: {},
+          })
+          break
+        }
+        case 'DELETE_PROGRAM':
+          await deleteProgram(a.programId)
+          break
+        case 'UPDATE_PROGRAM': {
+          const prog = s.programs.find(p => p.id === a.programId)
+          if (prog) await upsertProgram({ ...prog, ...a.data })
+          break
+        }
+        case 'ADD_PROGRAM_WORKOUT': {
+          const prog = s.programs.find(p => p.id === a.programId)
+          if (!prog) break
+          const key = String(a.week)
+          const pw = { id: a.pwId, day: a.day, title: a.title, exercises: a.exercises }
+          const newWeeks = { ...prog.weeks, [key]: [...(prog.weeks[key] || []), pw] }
+          await upsertProgram({ ...prog, weeks: newWeeks })
+          break
+        }
+        case 'DELETE_PROGRAM_WORKOUT': {
+          const prog = s.programs.find(p => p.id === a.programId)
+          if (!prog) break
+          const key = String(a.week)
+          const newWeeks = { ...prog.weeks, [key]: (prog.weeks[key] || []).filter(pw => pw.id !== a.pwId) }
+          await upsertProgram({ ...prog, weeks: newWeeks })
+          break
+        }
+        case 'UPDATE_PROGRAM_WORKOUT': {
+          const prog = s.programs.find(p => p.id === a.programId)
+          if (!prog) break
+          const key = String(a.week)
+          const newWeeks = {
+            ...prog.weeks,
+            [key]: (prog.weeks[key] || []).map(pw =>
+              pw.id === a.pwId
+                ? { ...pw, title: a.title, exercises: a.exercises, warmup: a.warmup ?? pw.warmup }
+                : pw
+            ),
+          }
+          await upsertProgram({ ...prog, weeks: newWeeks })
+          break
+        }
+        case 'COPY_PROGRAM_WEEK': {
+          const prog = s.programs.find(p => p.id === a.programId)
+          if (!prog) break
+          const srcWorkouts = prog.weeks[String(a.fromWeek)] || []
+          const copied = srcWorkouts.map(pw => ({ ...pw, id: 'pw-' + Math.random().toString(36).slice(2) }))
+          const destKey = String(a.toWeek)
+          const newWeeks = { ...prog.weeks, [destKey]: [...(prog.weeks[destKey] || []), ...copied] }
+          await upsertProgram({ ...prog, weeks: newWeeks })
+          break
+        }
       }
     } catch (err) {
       console.error('Supabase sync error:', err)

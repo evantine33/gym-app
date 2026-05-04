@@ -226,6 +226,27 @@ export async function getUserNutritionLogs(userId) {
   return supabase.from('nutrition_logs').select('*').eq('user_id', userId).order('date', { ascending: false })
 }
 
+// ─── Programs ─────────────────────────────────────────────────────────────────
+export async function upsertProgram(program) {
+  return supabase.from('programs').upsert({
+    id: program.id,
+    gym_id: program.gymId,
+    created_by: program.createdBy,
+    name: program.name,
+    description: program.description || '',
+    total_weeks: program.totalWeeks || 12,
+    weeks: program.weeks || {},
+  }, { onConflict: 'id' })
+}
+
+export async function deleteProgram(id) {
+  return supabase.from('programs').delete().eq('id', id)
+}
+
+export async function getGymPrograms(gymId) {
+  return supabase.from('programs').select('*').eq('gym_id', gymId)
+}
+
 // ─── Realtime Subscriptions ───────────────────────────────────────────────────
 export function subscribeToGymWorkouts(gymId, callback) {
   return supabase
