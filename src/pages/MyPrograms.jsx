@@ -110,8 +110,9 @@ function ExRow({ exercise, myLogs }) {
 function ProgramWorkoutCard({ workout, myLogs }) {
   const [open, setOpen] = useState(false)
   const [sessionOpen, setSessionOpen] = useState(false)
-  const loggedCount = workout.exercises.filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length
-  const total = workout.exercises.length
+  const exercises = workout.exercises || []
+  const loggedCount = exercises.filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length
+  const total = exercises.length
   const pct = total ? Math.round((loggedCount / total) * 100) : 0
   const isToday = workout.date === TODAY
   const isPast = workout.date < TODAY
@@ -144,7 +145,8 @@ function ProgramWorkoutCard({ workout, myLogs }) {
         </div>
       </button>
 
-      {/* Start Workout button */}
+      {/* Start Workout button — only show if there are exercises */}
+      {total > 0 && (
       <div className="px-4 pb-3">
         <button
           onClick={() => setSessionOpen(true)}
@@ -157,11 +159,15 @@ function ProgramWorkoutCard({ workout, myLogs }) {
           <Play className="w-4 h-4" /> {startLabel}
         </button>
       </div>
+      )}
 
       {open && (
         <div className="px-4 pb-4 space-y-2 border-t border-gray-800 pt-3">
           {workout.warmup?.length > 0 && <WarmupDisplay warmup={workout.warmup} />}
-          {groupExercises(workout.exercises).map((item) => {
+          {exercises.length === 0 && (
+            <p className="text-sm text-gray-500 text-center py-3">No exercises in this workout yet.</p>
+          )}
+          {groupExercises(exercises).map((item) => {
             if (item.kind === 'single') {
               return <ExRow key={item.exercise.id} exercise={item.exercise} myLogs={myLogs} />
             }
@@ -204,16 +210,25 @@ function ProgramCard({ program }) {
   const [weekFilter, setWeekFilter] = useState('current')
   const myLogs = state.workoutLogs.filter(l => l.userId === currentUser.id)
 
-  const allWorkouts = program.workouts.sort((a, b) => a.date.localeCompare(b.date))
-  const totalExercises = allWorkouts.reduce((n, w) => n + w.exercises.length, 0)
+  const allWorkouts = [...program.workouts].sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+  const totalExercises = allWorkouts.reduce((n, w) => n + (w.exercises || []).length, 0)
   const loggedExercises = allWorkouts.reduce((n, w) =>
-    n + w.exercises.filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length, 0)
+    n + (w.exercises || []).filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length, 0)
   const pct = totalExercises ? Math.round((loggedExercises / totalExercises) * 100) : 0
 
-  // Group workouts by week number
+  // Group workouts by week number — fall back to inferring week from date order
+  // (handles the case where week_number was null in the DB)
+  const firstDate = allWorkouts[0]?.date
   const byWeek = {}
   allWorkouts.forEach(w => {
-    const wk = w.weekNumber || 1
+    let wk = w.weekNumber
+    if (!wk && firstDate && w.date) {
+      const daysDiff = Math.round(
+        (new Date(w.date + 'T12:00:00') - new Date(firstDate + 'T12:00:00')) / (1000 * 60 * 60 * 24)
+      )
+      wk = Math.floor(daysDiff / 7) + 1
+    }
+    wk = wk || 1
     if (!byWeek[wk]) byWeek[wk] = []
     byWeek[wk].push(w)
   })
@@ -267,8 +282,8 @@ function ProgramCard({ program }) {
         {weeks.map(wk => {
           const wkWorkouts = byWeek[wk] || []
           const wkLogged = wkWorkouts.reduce((n, w) =>
-            n + w.exercises.filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length, 0)
-          const wkTotal = wkWorkouts.reduce((n, w) => n + w.exercises.length, 0)
+            n + (w.exercises || []).filter(ex => myLogs.some(l => l.exerciseId === ex.id)).length, 0)
+          const wkTotal = wkWorkouts.reduce((n, w) => n + (w.exercises || []).length, 0)
           const wkDone = wkTotal > 0 && wkLogged === wkTotal
           return (
             <button

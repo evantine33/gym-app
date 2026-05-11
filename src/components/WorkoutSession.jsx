@@ -319,6 +319,19 @@ export default function WorkoutSession({ workout, myLogs, onClose }) {
     return data
   })
 
+  // Guard: if somehow exercises and warmup are both empty, close gracefully
+  if (allBlocks.length === 0) {
+    return (
+      <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-8">
+        <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 text-center max-w-sm w-full">
+          <p className="text-white font-semibold mb-2">No exercises in this workout</p>
+          <p className="text-gray-400 text-sm mb-5">Ask your coach to add exercises to this workout.</p>
+          <button onClick={onClose} className="btn-primary px-8 py-2.5 font-bold">Close</button>
+        </div>
+      </div>
+    )
+  }
+
   const currentBlock = allBlocks[blockIdx]
   const isFirst = blockIdx === 0
   const isLast = blockIdx === allBlocks.length - 1
