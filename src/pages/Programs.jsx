@@ -312,17 +312,27 @@ function DeployModal({ program, onClose }) {
   const lastContentWeek  = contentWeekNums[contentWeekNums.length - 1] || 1
   const deploySpanWeeks  = lastContentWeek - firstContentWeek + 1 // actual week span
 
+  // Helper: find the Monday of whatever week the chosen date falls in
+  const getMondayOf = (dateStr) => {
+    const d = new Date(dateStr + 'T12:00:00')
+    const js = d.getDay() // 0=Sun, 1=Mon … 6=Sat
+    const back = js === 0 ? 6 : js - 1 // days back to Monday
+    d.setDate(d.getDate() - back)
+    return d
+  }
+
   // Preview the first week that actually has workouts
   const previewDates = (program.weeks[String(firstContentWeek)] || []).map(pw => {
-    const d = new Date(startDate + 'T12:00:00')
-    d.setDate(d.getDate() + (DAY_OFFSETS[pw.day] ?? 0))
+    const monday = getMondayOf(startDate)
+    const d = new Date(monday)
+    d.setDate(monday.getDate() + (DAY_OFFSETS[pw.day] ?? 0))
     return { day: pw.day, title: pw.title, date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }
   })
 
   const endDate = (() => {
-    const d = new Date(startDate + 'T12:00:00')
-    d.setDate(d.getDate() + (deploySpanWeeks - 1) * 7 + 6)
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    const monday = getMondayOf(startDate)
+    monday.setDate(monday.getDate() + (deploySpanWeeks - 1) * 7 + 6)
+    return monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   })()
 
   const handleDeploy = async () => {
@@ -330,17 +340,19 @@ function DeployModal({ program, onClose }) {
     setDeployError(null)
 
     const assignToId = assignTo === 'all' ? null : assignTo
-    const start = new Date(startDate + 'T12:00:00')
+
+    // Snap to the Monday of the chosen start week so day offsets are always correct
+    // (picking Thursday still puts Monday workouts on Monday, Thursday on Thursday, etc.)
+    const monday = getMondayOf(startDate)
 
     // Pre-build workouts — compact week numbers so first content week = 1
-    // (handles programs whose content starts at week 5, 6, etc.)
     const weekOffset = firstContentWeek - 1
     const builtWorkouts = []
     for (let week = firstContentWeek; week <= lastContentWeek; week++) {
       const relativeWeek = week - weekOffset  // 1, 2, 3, …
       for (const pw of program.weeks[String(week)] || []) {
-        const d = new Date(start)
-        d.setDate(start.getDate() + (relativeWeek - 1) * 7 + (DAY_OFFSETS[pw.day] ?? 0))
+        const d = new Date(monday)
+        d.setDate(monday.getDate() + (relativeWeek - 1) * 7 + (DAY_OFFSETS[pw.day] ?? 0))
         builtWorkouts.push({
           id: 'workout-' + Date.now() + '-' + Math.random().toString(36).slice(2),
           title: pw.title,
@@ -709,8 +721,34 @@ function ProgramList({ onEdit }) {
   const { state, dispatch, currentUser } = useApp()
   const [showNew, setShowNew] = useState(false)
   const [deploying, setDeploying] = useState(null)
+  const [removingKey, setRemovingKey] = useState(null)
 
-  const gymPrograms = state.programs.filter(p => p.gymId === currentUser?.gymId)
+  const gymId = currentUser?.gymId
+  const gymPrograms = state.programs.filter(p => p.gymId === gymId)
+
+  // Build a map of current deployments: key = "programId__assignedToId"
+  const gymWorkouts = state.workouts.filter(w => w.gymId === gymId && w.fromProgram)
+  const deployments = {}
+  gymWorkouts.forEach(w => {
+    const key = `${w.fromProgram}__${w.assignedTo || 'all'}`
+    if (!deployments[key]) {
+      const prog = state.programs.find(p => p.id === w.fromProgram)
+      const member = w.assignedTo ? state.users.find(u => u.id === w.assignedTo) : null
+      deployments[key] = {
+        key,
+        programName: prog?.name || 'Program',
+        memberName: member?.name || (w.assignedTo ? 'Member' : 'All Members'),
+        workoutIds: [],
+        dates: [],
+      }
+    }
+    deployments[key].workoutIds.push(w.id)
+    if (w.date) deployments[key].dates.push(w.date)
+  })
+  const deploymentList = Object.values(deployments).map(d => ({
+    ...d,
+    dates: d.dates.sort(),
+  }))
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">
@@ -805,6 +843,46 @@ function ProgramList({ onEdit }) {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* ─── Deployed Schedules ─────────────────────────────────────────── */}
+      {deploymentList.length > 0 && (
+        <div className="mt-8">
+          <h2 className="text-sm font-bold text-gray-400 uppercase tracking-wide mb-3">Deployed Schedules</h2>
+          <div className="space-y-2">
+            {deploymentList.map(d => (
+              <div key={d.key} className="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">{d.programName}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    → {d.memberName} · {d.workoutIds.length} workouts
+                    {d.dates.length > 0 && (
+                      <> · {new Date(d.dates[0] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {d.dates.length > 1 && <> – {new Date(d.dates[d.dates.length - 1] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>}
+                      </>
+                    )}
+                  </p>
+                </div>
+                <button
+                  onClick={async () => {
+                    setRemovingKey(d.key)
+                    for (const id of d.workoutIds) {
+                      dispatch({ type: 'DELETE_WORKOUT', workoutId: id })
+                    }
+                    setRemovingKey(null)
+                  }}
+                  className="text-gray-600 hover:text-red-400 transition-colors flex-shrink-0 p-1"
+                  title="Remove this deployment"
+                >
+                  {removingKey === d.key
+                    ? <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/></svg>
+                    : <Trash2 className="w-4 h-4" />
+                  }
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
