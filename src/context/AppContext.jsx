@@ -462,6 +462,7 @@ function reducer(state, action) {
         id: action.pwId || ('pw-' + Date.now()),
         day: action.day,
         title: action.title,
+        warmup: action.warmup || [],
         exercises: action.exercises,
       }
       return {
@@ -1293,7 +1294,7 @@ export function AppProvider({ children }) {
           const prog = s.programs.find(p => p.id === a.programId)
           if (!prog) break
           const key = String(a.week)
-          const pw = { id: a.pwId, day: a.day, title: a.title, exercises: a.exercises }
+          const pw = { id: a.pwId, day: a.day, title: a.title, warmup: a.warmup || [], exercises: a.exercises }
           const newWeeks = { ...prog.weeks, [key]: [...(prog.weeks[key] || []), pw] }
           await upsertProgram({ ...prog, weeks: newWeeks })
           break

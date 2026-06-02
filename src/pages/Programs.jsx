@@ -303,9 +303,17 @@ function DeployModal({ program, onClose }) {
   const totalWorkouts = Object.values(program.weeks).reduce((n, w) => n + w.length, 0)
   const weeksWithContent = Object.keys(program.weeks).filter(k => program.weeks[k].length > 0).length
 
-  // Preview first week
-  const firstWeekWorkouts = program.weeks['1'] || []
-  const previewDates = firstWeekWorkouts.map(pw => {
+  // Find content range — weeks might start at 5, 6, etc. if coach named them that way
+  const contentWeekNums = Object.keys(program.weeks)
+    .filter(k => program.weeks[k].length > 0)
+    .map(Number)
+    .sort((a, b) => a - b)
+  const firstContentWeek = contentWeekNums[0] || 1
+  const lastContentWeek  = contentWeekNums[contentWeekNums.length - 1] || 1
+  const deploySpanWeeks  = lastContentWeek - firstContentWeek + 1 // actual week span
+
+  // Preview the first week that actually has workouts
+  const previewDates = (program.weeks[String(firstContentWeek)] || []).map(pw => {
     const d = new Date(startDate + 'T12:00:00')
     d.setDate(d.getDate() + (DAY_OFFSETS[pw.day] ?? 0))
     return { day: pw.day, title: pw.title, date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }
@@ -313,7 +321,7 @@ function DeployModal({ program, onClose }) {
 
   const endDate = (() => {
     const d = new Date(startDate + 'T12:00:00')
-    d.setDate(d.getDate() + (program.totalWeeks - 1) * 7 + 6)
+    d.setDate(d.getDate() + (deploySpanWeeks - 1) * 7 + 6)
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   })()
 
@@ -324,12 +332,15 @@ function DeployModal({ program, onClose }) {
     const assignToId = assignTo === 'all' ? null : assignTo
     const start = new Date(startDate + 'T12:00:00')
 
-    // Pre-build workouts so we can save them to Supabase with matching IDs
+    // Pre-build workouts — compact week numbers so first content week = 1
+    // (handles programs whose content starts at week 5, 6, etc.)
+    const weekOffset = firstContentWeek - 1
     const builtWorkouts = []
-    for (let week = 1; week <= program.totalWeeks; week++) {
+    for (let week = firstContentWeek; week <= lastContentWeek; week++) {
+      const relativeWeek = week - weekOffset  // 1, 2, 3, …
       for (const pw of program.weeks[String(week)] || []) {
         const d = new Date(start)
-        d.setDate(start.getDate() + (week - 1) * 7 + (DAY_OFFSETS[pw.day] ?? 0))
+        d.setDate(start.getDate() + (relativeWeek - 1) * 7 + (DAY_OFFSETS[pw.day] ?? 0))
         builtWorkouts.push({
           id: 'workout-' + Date.now() + '-' + Math.random().toString(36).slice(2),
           title: pw.title,
@@ -337,10 +348,10 @@ function DeployModal({ program, onClose }) {
           gymId: gymId || null,
           createdBy: state.currentUserId,
           createdAt: new Date().toISOString(),
-          exercises: pw.exercises.map(ex => ({ ...ex, id: 'ex-' + Math.random().toString(36).slice(2) })),
+          exercises: (pw.exercises || []).map(ex => ({ ...ex, id: 'ex-' + Math.random().toString(36).slice(2) })),
           warmup: pw.warmup || [],
           fromProgram: program.id,
-          weekNumber: week,
+          weekNumber: relativeWeek,
           assignedTo: assignToId,
         })
       }
@@ -487,7 +498,7 @@ function DeployModal({ program, onClose }) {
             </div>
           </div>
 
-          {/* Week 1 preview */}
+          {/* First week preview */}
           {previewDates.length > 0 && (
             <div>
               <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold mb-2">Week 1 Preview</p>
