@@ -1102,10 +1102,10 @@ export function AppProvider({ children }) {
     // Check for existing session (e.g. returning user)
     sbGetSession().then(async ({ data: { session } }) => {
       if (session) {
-        await hydrateFromSupabase(session.user.id, dispatch)
+        try { await hydrateFromSupabase(session.user.id, dispatch) } catch {}
       }
       setAuthReady(true)
-    })
+    }).catch(() => setAuthReady(true))
 
     // Listen for auth state changes (sign in / sign out from other tabs)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
