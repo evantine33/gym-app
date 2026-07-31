@@ -105,12 +105,17 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-4">
-            New member?{' '}
-            <Link to="/register" className="text-orange-400 hover:text-orange-300 font-medium">
-              Create account
+          <div className="flex items-center justify-between mt-4">
+            <Link to="/forgot-password" className="text-sm text-gray-500 hover:text-gray-300">
+              Forgot password?
             </Link>
-          </p>
+            <p className="text-sm text-gray-500">
+              New?{' '}
+              <Link to="/register" className="text-orange-400 hover:text-orange-300 font-medium">
+                Create account
+              </Link>
+            </p>
+          </div>
         </div>
 
         {/* Demo shortcuts — only shown in demo/dev mode */}

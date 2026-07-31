@@ -23,6 +23,16 @@ export async function sbSignOut() {
   return supabase.auth.signOut()
 }
 
+export async function sbResetPasswordEmail(email) {
+  return supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + '/reset-password',
+  })
+}
+
+export async function sbUpdatePassword(newPassword) {
+  return supabase.auth.updateUser({ password: newPassword })
+}
+
 export async function sbGetSession() {
   return supabase.auth.getSession()
 }

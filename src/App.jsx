@@ -3,6 +3,8 @@ import { AppProvider, useApp } from './context/AppContext'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import CreateGym from './pages/CreateGym'
 import JoinGym from './pages/JoinGym'
 import MemberDashboard from './pages/MemberDashboard'
@@ -51,6 +53,8 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/store" element={<Store />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
