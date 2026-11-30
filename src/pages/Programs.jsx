@@ -381,20 +381,24 @@ function DeployModal({ program, onClose }) {
     // Save each workout to Supabase so all members can see them
     if (isSupabaseEnabled) {
       let syncFailed = false
+      let firstError = null
       try {
         for (const w of builtWorkouts) {
           const { error } = await insertWorkout(w)
           if (error) {
-            console.error('Failed to save workout to Supabase:', error.message)
+            console.error('Failed to save workout to Supabase:', error.message, error.details, error.hint)
+            if (!firstError) firstError = error.message || JSON.stringify(error)
             syncFailed = true
+            break
           }
         }
       } catch (err) {
         console.error('Supabase deploy error:', err)
+        firstError = err.message
         syncFailed = true
       }
       if (syncFailed) {
-        setDeployError('Cloud sync failed — members may not see this yet. Try deploying again.')
+        setDeployError(`Cloud sync failed: ${firstError || 'unknown error'}`)
       }
     }
 
