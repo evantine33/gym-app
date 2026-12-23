@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Dumbbell, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { sbUpdatePassword } from '../lib/supabase'
+import { useApp } from '../context/AppContext'
 
 export default function ResetPassword() {
   const navigate = useNavigate()
+  const { currentUser, clearRecovery } = useApp()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPw, setShowPw] = useState(false)
@@ -20,9 +22,10 @@ export default function ResetPassword() {
     try {
       const { error: err } = await sbUpdatePassword(password)
       if (err) throw err
-      navigate('/login')
+      clearRecovery()
+      navigate(currentUser ? '/' : '/login')
     } catch (err) {
-      setError(err.message || 'Failed to reset password. Try requesting a new link.')
+      setError(/session/i.test(err.message || '') ? 'This reset link has expired. Request a new one from the sign-in page.' : (err.message || 'Failed to reset password. Try requesting a new link.'))
     } finally {
       setLoading(false)
     }

@@ -1,3 +1,4 @@
+import InviteCard from '../components/InviteCard'
 import { useState, useMemo } from 'react'
 import { useApp } from '../context/AppContext'
 import { Search, UserCheck, Users, UserX, Mail, Phone, CalendarDays, Dumbbell, TrendingUp, Layers, ChevronDown } from 'lucide-react'
@@ -442,16 +443,12 @@ export default function Members() {
 
       {/* Member list */}
       {gymMembers.length === 0 ? (
-        <div className="card text-center py-14">
-          <UserX className="w-12 h-12 text-gray-700 mx-auto mb-3" />
-          <p className="text-gray-300 font-semibold">No members yet</p>
-          <p className="text-gray-500 text-sm mt-1">Share your join code so members can sign up</p>
-          <div className="mt-4 inline-flex items-center gap-2 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2">
-            <span className="text-xs text-gray-500">Join Code</span>
-            <span className="font-mono font-bold text-orange-400 tracking-widest text-lg">
-              {state.gyms.find(g => g.id === gymId)?.joinCode}
-            </span>
+        <div className="space-y-4">
+          <div className="text-center pt-6">
+            <UserX className="w-12 h-12 text-gray-700 mx-auto mb-3" />
+            <p className="text-gray-300 font-semibold">No members yet</p>
           </div>
+          <InviteCard gym={state.gyms.find(g => g.id === gymId)} />
         </div>
       ) : filtered.length === 0 ? (
         <div className="card text-center py-10">

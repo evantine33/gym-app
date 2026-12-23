@@ -37,10 +37,13 @@ function LoadingScreen() {
 
 // ─── Route Guard ──────────────────────────────────────────────────────────────
 function AppRoutes() {
-  const { currentUser, authReady } = useApp()
+  const { currentUser, authReady, recoveryMode } = useApp()
 
   // Wait for Supabase session check before rendering anything
   if (!authReady) return <LoadingScreen />
+
+  // Arrived from a password-reset email: show the new-password form before anything else
+  if (recoveryMode) return <ResetPassword />
 
   // Not logged in → public pages only
   if (!currentUser) {

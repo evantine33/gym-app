@@ -1,18 +1,28 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { Dumbbell, ArrowRight } from 'lucide-react'
+import { Dumbbell, ArrowRight, Loader2 } from 'lucide-react'
 
 export default function CreateGym() {
-  const { dispatch, currentUser } = useApp()
+  const { createGym, currentUser } = useApp()
   const navigate = useNavigate()
   const [gymName, setGymName] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault()
-    if (!gymName.trim()) return
-    dispatch({ type: 'CREATE_GYM', name: gymName.trim() })
-    navigate('/coach')
+    if (!gymName.trim() || loading) return
+    setError('')
+    setLoading(true)
+    try {
+      await createGym(gymName.trim())
+      navigate('/')
+    } catch (err) {
+      setError(err.message || 'Could not create your gym. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -46,8 +56,12 @@ export default function CreateGym() {
               </p>
             </div>
 
-            <button type="submit" className="btn-primary w-full py-3 flex items-center justify-center gap-2">
-              Create Gym <ArrowRight className="w-4 h-4" />
+            {error && (
+              <p className="text-red-400 text-sm bg-red-900/20 border border-red-800 rounded-lg px-3 py-2">{error}</p>
+            )}
+
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3 flex items-center justify-center gap-2">
+              {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Creating…</> : <>Create Gym <ArrowRight className="w-4 h-4" /></>}
             </button>
           </form>
         </div>

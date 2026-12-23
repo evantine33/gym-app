@@ -6,6 +6,10 @@ import {
   Target, Menu, LogOut, NotebookPen, ShoppingBag, HeartPulse, Sun, Moon, Salad,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { isSupabaseEnabled } from '../lib/supabase'
+
+// The store has no payment or cloud storage behind it yet, so it only shows in demo mode
+const STORE_ENABLED = !isSupabaseEnabled
 
 export default function Layout({ children }) {
   const { currentUser, currentGym, dispatch, logout, syncError, clearSyncError } = useApp()
@@ -91,7 +95,7 @@ export default function Layout({ children }) {
     { to: '/my-programs', icon: BookOpen, label: 'Programs' },
     { to: '/health', icon: HeartPulse, label: 'Health' },
     { to: '/nutrition', icon: Salad, label: 'Nutrition' },
-    { to: '/store', icon: ShoppingBag, label: 'Store' },
+    ...(STORE_ENABLED ? [{ to: '/store', icon: ShoppingBag, label: 'Store' }] : []),
     { to: '/benchmarks', icon: Target, label: 'Benchmarks' },
     { to: '/stats', icon: TrendingUp, label: 'Volume' },
     { to: '/community', icon: Users, label: 'Community' },
@@ -103,7 +107,7 @@ export default function Layout({ children }) {
   const coachNav = [
     { to: '/coach', icon: ClipboardList, label: 'Dashboard' },
     { to: '/members', icon: UsersRound, label: 'Members' },
-    { to: '/store', icon: ShoppingBag, label: 'Store' },
+    ...(STORE_ENABLED ? [{ to: '/store', icon: ShoppingBag, label: 'Store' }] : []),
     { to: '/benchmarks', icon: Target, label: 'Benchmarks' },
     { to: '/stats', icon: TrendingUp, label: 'Volume' },
     { to: '/programs', icon: Layers, label: 'Programs' },
@@ -131,7 +135,7 @@ export default function Layout({ children }) {
   const memberMore = [
     { to: '/health', icon: HeartPulse, label: 'Health' },
     { to: '/nutrition', icon: Salad, label: 'Nutrition' },
-    { to: '/store', icon: ShoppingBag, label: 'Store' },
+    ...(STORE_ENABLED ? [{ to: '/store', icon: ShoppingBag, label: 'Store' }] : []),
     { to: '/benchmarks', icon: Target, label: 'Benchmarks' },
     { to: '/stats', icon: TrendingUp, label: 'Volume' },
     { to: '/journal', icon: NotebookPen, label: 'Journal' },
@@ -140,7 +144,7 @@ export default function Layout({ children }) {
   ]
 
   const coachMore = [
-    { to: '/store', icon: ShoppingBag, label: 'Store' },
+    ...(STORE_ENABLED ? [{ to: '/store', icon: ShoppingBag, label: 'Store' }] : []),
     { to: '/benchmarks', icon: Target, label: 'Benchmarks' },
     { to: '/programs', icon: Layers, label: 'Programs' },
     { to: '/stats', icon: TrendingUp, label: 'Volume' },

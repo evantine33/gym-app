@@ -13,7 +13,8 @@ import {
   upsertProgressPhoto, deleteProgressPhoto, getUserProgressPhotos,
   upsertNutritionGoals, getUserNutritionGoals, upsertNutritionLog, deleteNutritionLog, getUserNutritionLogs,
   upsertProgram, deleteProgram, getGymPrograms,
-  subscribeToGymWorkouts, subscribeToGymLogs,
+  subscribeToGymWorkouts, subscribeToGymLogs, subscribeToGymTable, subscribeToMyDirectMessages,
+  getGymCommunityMessages, getUserDirectMessages, getGymBenchmarkDefs, getGymBenchmarkEntries, getUserJournalEntries,
 } from '../lib/supabase'
 
 const AppContext = createContext(null)
@@ -43,6 +44,16 @@ const sUpsertNutritionLog = strict(sbRaw.upsertNutritionLog)
 const sDeleteNutritionLog = strict(sbRaw.deleteNutritionLog)
 const sUpsertProgram = strict(sbRaw.upsertProgram)
 const sDeleteProgram = strict(sbRaw.deleteProgram)
+const sInsertCommunityMessage = strict(sbRaw.insertCommunityMessage)
+const sInsertDirectMessage = strict(sbRaw.insertDirectMessage)
+const sMarkDirectMessagesRead = strict(sbRaw.markDirectMessagesRead)
+const sInsertBenchmarkDef = strict(sbRaw.insertBenchmarkDef)
+const sDeleteBenchmarkDef = strict(sbRaw.deleteBenchmarkDef)
+const sInsertBenchmarkEntry = strict(sbRaw.insertBenchmarkEntry)
+const sDeleteBenchmarkEntry = strict(sbRaw.deleteBenchmarkEntry)
+const sUpsertJournalEntry = strict(sbRaw.upsertJournalEntry)
+const sDeleteJournalEntry = strict(sbRaw.deleteJournalEntry)
+const sInsertProfile = strict(sbRaw.insertProfile)
 
 // ─── Seed Data (Demo Gym) ─────────────────────────────────────────────────────
 const SEED_GYM_ID = 'gym-seed'
@@ -323,8 +334,19 @@ const loadState = () => {
   return null
 }
 
+const EMPTY_STATE = {
+  currentUserId: null, gyms: [], users: [], workouts: [], workoutLogs: [],
+  communityMessages: [], directMessages: [], programs: [], notifications: [],
+  benchmarkDefs: [], benchmarkEntries: [], habitDefs: [], habitLogs: [], journalEntries: [],
+  programListings: [], purchases: [], healthEntries: [], progressPhotos: [],
+  nutritionGoals: { calories: 2000, protein: 150, carbs: 200, fat: 65, fiber: 25 },
+  nutritionLogs: [], theme: 'dark',
+}
+
 const getInitialState = () => {
   const saved = loadState()
+  // With a real backend, everything is loaded from Supabase after sign-in; never reuse cached or demo data.
+  if (isSupabaseEnabled) return { ...EMPTY_STATE, theme: saved?.theme || 'dark' }
   if (saved) return { gyms: [], programs: [], notifications: [], benchmarkDefs: [], benchmarkEntries: [], habitDefs: [], habitLogs: [], journalEntries: [], programListings: [], purchases: [], healthEntries: [], progressPhotos: [], nutritionGoals: { calories: 2000, protein: 150, carbs: 200, fat: 65, fiber: 25 }, nutritionLogs: [], theme: 'dark', ...saved }
   return {
     currentUserId: null,
@@ -358,7 +380,7 @@ function reducer(state, action) {
       return { ...state, currentUserId: action.userId }
 
     case 'LOGOUT':
-      return { ...state, currentUserId: null }
+      return isSupabaseEnabled ? { ...EMPTY_STATE, theme: state.theme } : { ...state, currentUserId: null }
 
     case 'SET_THEME':
       return { ...state, theme: action.theme }
@@ -645,7 +667,7 @@ function reducer(state, action) {
     case 'SEND_COMMUNITY_MSG': {
       const user = state.users.find(u => u.id === state.currentUserId)
       const msg = {
-        id: 'cmsg-' + Date.now(),
+        id: action.id || 'cmsg-' + Date.now(),
         gymId: user?.gymId || null,
         userId: state.currentUserId,
         userName: user.name,
@@ -658,7 +680,8 @@ function reducer(state, action) {
 
     case 'SEND_DM': {
       const dm = {
-        id: 'dm-' + Date.now(),
+        id: action.id || 'dm-' + Date.now(),
+        gymId: state.users.find(u => u.id === state.currentUserId)?.gymId || null,
         fromId: state.currentUserId,
         toId: action.toId,
         text: action.text,
@@ -682,7 +705,7 @@ function reducer(state, action) {
     case 'ADD_BENCHMARK_DEF': {
       const currentUser = state.users.find(u => u.id === state.currentUserId)
       const def = {
-        id: 'bdef-' + Date.now(),
+        id: action.id || 'bdef-' + Date.now(),
         gymId: currentUser?.gymId || null,
         createdBy: state.currentUserId,
         name: action.def.name,
@@ -706,7 +729,7 @@ function reducer(state, action) {
     case 'LOG_BENCHMARK': {
       const currentUser = state.users.find(u => u.id === state.currentUserId)
       const entry = {
-        id: 'bentry-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+        id: action.id || 'bentry-' + Date.now() + '-' + Math.random().toString(36).slice(2),
         gymId: currentUser?.gymId || null,
         userId: state.currentUserId,
         benchmarkId: action.entry.benchmarkId,
@@ -814,7 +837,7 @@ function reducer(state, action) {
     // ── Journal ────────────────────────────────────────────────────────────
     case 'ADD_JOURNAL_ENTRY': {
       const entry = {
-        id: 'jentry-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+        id: action.id || 'jentry-' + Date.now() + '-' + Math.random().toString(36).slice(2),
         userId: state.currentUserId,
         date: action.entry.date,
         title: action.entry.title || '',
@@ -925,7 +948,7 @@ function reducer(state, action) {
       // Merge gym
       let gyms = [...state.gyms]
       if (action.gym) {
-        const gym = { id: action.gym.id, name: action.gym.name, joinCode: action.gym.join_code, createdBy: action.gym.created_by, createdAt: action.gym.created_at }
+        const gym = { id: action.gym.id, name: action.gym.name, joinCode: action.gym.join_code, staffCode: action.gym.staff_code || null, createdBy: action.gym.created_by, createdAt: action.gym.created_at }
         const idx = gyms.findIndex(g => g.id === gym.id)
         gyms = idx >= 0 ? gyms.map((g, i) => i === idx ? gym : g) : [...gyms, gym]
       }
@@ -1039,7 +1062,61 @@ function reducer(state, action) {
         ? [...state.programs.filter(p => p.gymId !== gymId), ...remotePrograms]
         : state.programs
 
-      return { ...state, users, gyms, workouts, workoutLogs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs, programs, currentUserId: p.id }
+      // Community chat (whole gym)
+      const communityMessages = action.communityMessages
+        ? [
+            ...(state.communityMessages || []).filter(m => m.gymId !== gymId),
+            ...action.communityMessages.map(m => ({
+              id: m.id, gymId: m.gym_id, userId: m.user_id, userName: m.user_name || 'Member',
+              initials: m.initials || '', text: m.text, timestamp: m.created_at,
+            })).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
+          ]
+        : state.communityMessages
+
+      // Direct messages involving this user
+      const directMessages = action.directMessages
+        ? [
+            ...(state.directMessages || []).filter(m => m.fromId !== p.id && m.toId !== p.id),
+            ...action.directMessages.map(m => ({
+              id: m.id, gymId: m.gym_id, fromId: m.from_id, toId: m.to_id,
+              text: m.text, read: !!m.read, timestamp: m.created_at,
+            })).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
+          ]
+        : state.directMessages
+
+      // Benchmarks
+      const benchmarkDefs = action.benchmarkDefs
+        ? [
+            ...(state.benchmarkDefs || []).filter(d => d.gymId !== gymId),
+            ...action.benchmarkDefs.map(d => ({
+              id: d.id, gymId: d.gym_id, createdBy: d.created_by, name: d.name,
+              description: d.description || '', type: d.type, unit: d.unit,
+              higherIsBetter: d.higher_is_better, scope: d.scope || 'gym', createdAt: d.created_at,
+            })),
+          ]
+        : state.benchmarkDefs
+      const benchmarkEntries = action.benchmarkEntries
+        ? [
+            ...(state.benchmarkEntries || []).filter(e => e.gymId !== gymId),
+            ...action.benchmarkEntries.map(e => ({
+              id: e.id, gymId: e.gym_id, userId: e.user_id, benchmarkId: e.benchmark_id,
+              value: Number(e.value), notes: e.notes || '', date: e.date, createdAt: e.created_at,
+            })),
+          ]
+        : state.benchmarkEntries
+
+      // This user's journal
+      const journalEntries = action.journalEntries
+        ? [
+            ...(state.journalEntries || []).filter(e => e.userId !== p.id),
+            ...action.journalEntries.map(e => ({
+              id: e.id, userId: e.user_id, date: e.date, title: e.title || '',
+              content: e.content || '', mood: e.mood || null, createdAt: e.created_at,
+            })),
+          ]
+        : state.journalEntries
+
+      return { ...state, users, gyms, workouts, workoutLogs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs, programs, communityMessages, directMessages, benchmarkDefs, benchmarkEntries, journalEntries, currentUserId: p.id }
     }
 
     case 'HYDRATE_USER': {
@@ -1057,6 +1134,7 @@ function reducer(state, action) {
         id: action.gymId || 'gym-' + Date.now(),
         name: action.name,
         joinCode: action.joinCode || generateJoinCode(),
+        staffCode: action.staffCode || null,
         createdBy: state.currentUserId,
         createdAt: new Date().toISOString(),
       }
@@ -1070,34 +1148,47 @@ function reducer(state, action) {
 }
 
 // ─── Hydrate from Supabase ────────────────────────────────────────────────────
+const okData = (res) => (res && !res.error ? res.data || [] : undefined)
+
+// Returns true when the user's profile was found and state was loaded.
 async function hydrateFromSupabase(userId, dispatch) {
   const { data: profile, error } = await getProfile(userId)
-  if (error || !profile) return
+  if (error && error.code !== 'PGRST116') throw error // real failure (network, permissions)
+  if (!profile) return false // no profile row yet
 
   let gym = null, workouts = [], logs = [], members = [], programs = []
+  let communityMessages, benchmarkDefs, benchmarkEntries
   if (profile.gym_id) {
-    const [gymRes, workoutsRes, logsRes, membersRes, programsRes] = await Promise.all([
+    const [gymRes, workoutsRes, logsRes, membersRes, programsRes, commRes, bdefRes, bentRes] = await Promise.all([
       getGymById(profile.gym_id),
       getGymWorkouts(profile.gym_id),
       getGymLogs(profile.gym_id),
       getGymMembers(profile.gym_id),
       getGymPrograms(profile.gym_id),
+      getGymCommunityMessages(profile.gym_id),
+      getGymBenchmarkDefs(profile.gym_id),
+      getGymBenchmarkEntries(profile.gym_id),
     ])
     gym = gymRes.data
     workouts = workoutsRes.data || []
     logs = logsRes.data || []
     members = membersRes.data || []
     programs = programsRes.data || []
+    communityMessages = okData(commRes)
+    benchmarkDefs = okData(bdefRes)
+    benchmarkEntries = okData(bentRes)
   }
 
   // Fetch this user's personal data (habits, health, photos)
-  const [habitDefsRes, habitLogsRes, healthEntriesRes, progressPhotosRes, nutritionGoalsRes, nutritionLogsRes] = await Promise.all([
+  const [habitDefsRes, habitLogsRes, healthEntriesRes, progressPhotosRes, nutritionGoalsRes, nutritionLogsRes, dmRes, journalRes] = await Promise.all([
     getUserHabitDefs(userId),
     getUserHabitLogs(userId),
     getUserHealthEntries(userId),
     getUserProgressPhotos(userId),
     getUserNutritionGoals(userId),
     getUserNutritionLogs(userId),
+    getUserDirectMessages(userId),
+    getUserJournalEntries(userId),
   ])
   const habitDefs = habitDefsRes.data || []
   const habitLogs = habitLogsRes.data || []
@@ -1106,7 +1197,13 @@ async function hydrateFromSupabase(userId, dispatch) {
   const nutritionGoals = nutritionGoalsRes.data || null
   const nutritionLogs = nutritionLogsRes.data || []
 
-  dispatch({ type: 'HYDRATE', profile, gym, workouts, logs, members, programs, habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs })
+  dispatch({
+    type: 'HYDRATE', profile, gym, workouts, logs, members, programs,
+    habitDefs, habitLogs, healthEntries, progressPhotos, nutritionGoals, nutritionLogs,
+    communityMessages, benchmarkDefs, benchmarkEntries,
+    directMessages: okData(dmRes), journalEntries: okData(journalRes),
+  })
+  return true
 }
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
@@ -1115,12 +1212,15 @@ export function AppProvider({ children }) {
   const [authReady, setAuthReady] = useState(!isSupabaseEnabled) // if no Supabase, skip wait
   const [authLoading, setAuthLoading] = useState(false)
   const [syncError, setSyncError] = useState(null)
+  const [recoveryMode, setRecoveryMode] = useState(
+    () => typeof window !== 'undefined' && /type=recovery/.test(window.location.hash)
+  )
   const stateRef = useRef(state)
   useEffect(() => { stateRef.current = state }, [state])
 
   // Persist to localStorage
   useEffect(() => {
-    try { localStorage.setItem('gymi_state', JSON.stringify(state)) } catch {}
+    try { localStorage.setItem('gymi_state', JSON.stringify(isSupabaseEnabled ? { theme: state.theme } : state)) } catch {}
   }, [state])
 
   // Supabase auth listener — runs once on mount
@@ -1138,6 +1238,7 @@ export function AppProvider({ children }) {
     // Listen for auth state changes (sign in / sign out from other tabs)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT') dispatch({ type: 'LOGOUT' })
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true)
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -1148,13 +1249,21 @@ export function AppProvider({ children }) {
     const gymId = stateRef.current.users.find(u => u.id === stateRef.current.currentUserId)?.gymId
     if (!gymId) return
 
-    const wSub = subscribeToGymWorkouts(gymId, () => {
-      hydrateFromSupabase(stateRef.current.currentUserId, dispatch)
-    })
-    const lSub = subscribeToGymLogs(gymId, () => {
-      hydrateFromSupabase(stateRef.current.currentUserId, dispatch)
-    })
-    return () => { wSub.unsubscribe(); lSub.unsubscribe() }
+    let timer = null
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => hydrateFromSupabase(stateRef.current.currentUserId, dispatch).catch(() => {}), 400)
+    }
+    const subs = [
+      subscribeToGymWorkouts(gymId, refresh),
+      subscribeToGymLogs(gymId, refresh),
+      subscribeToGymTable(gymId, 'programs', refresh),
+      subscribeToGymTable(gymId, 'community_messages', refresh),
+      subscribeToGymTable(gymId, 'benchmark_defs', refresh),
+      subscribeToGymTable(gymId, 'benchmark_entries', refresh),
+      subscribeToMyDirectMessages(stateRef.current.currentUserId, refresh),
+    ]
+    return () => { clearTimeout(timer); subs.forEach(sub => sub.unsubscribe()) }
   }, [state.currentUserId])
 
   // ── Enhanced dispatch: local state + Supabase sync ─────────────────────────
@@ -1164,9 +1273,12 @@ export function AppProvider({ children }) {
     if (a.type === 'ADD_WORKOUT' && !a.workout?.id) {
       a = { ...a, workout: { ...a.workout, id: 'workout-' + Date.now() } }
     }
-    if (a.type === 'CREATE_GYM' && !a.gymId) {
-      a = { ...a, gymId: 'gym-' + Date.now(), joinCode: generateJoinCode() }
-    }
+    const uid = () => Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+    if (a.type === 'SEND_COMMUNITY_MSG' && !a.id) a = { ...a, id: 'cmsg-' + uid() }
+    if (a.type === 'SEND_DM' && !a.id) a = { ...a, id: 'dm-' + uid() }
+    if (a.type === 'ADD_BENCHMARK_DEF' && !a.id) a = { ...a, id: 'bdef-' + uid() }
+    if (a.type === 'LOG_BENCHMARK' && !a.id) a = { ...a, id: 'bentry-' + uid() }
+    if (a.type === 'ADD_JOURNAL_ENTRY' && !a.id) a = { ...a, id: 'jentry-' + uid() }
     // Pre-generate habit def ID so reducer and Supabase use the same one
     if (a.type === 'ADD_HABIT_DEF' && !a.id) {
       a = { ...a, id: 'hdef-' + Date.now() }
@@ -1211,12 +1323,47 @@ export function AppProvider({ children }) {
           await sUpsertWorkoutLog({ id: logId, userId: s.currentUserId, gymId: me?.gymId, ...a.log })
           break
         }
-        case 'CREATE_GYM':
-          await sInsertGym({ id: a.gymId, name: a.name, join_code: a.joinCode, created_by: s.currentUserId })
-          await sUpdateProfile(s.currentUserId, { gym_id: a.gymId })
+        case 'SEND_COMMUNITY_MSG':
+          await sInsertCommunityMessage({
+            id: a.id, gymId: me?.gymId, userId: s.currentUserId,
+            userName: me?.name, initials: me?.initials, text: a.text,
+          })
           break
-        case 'JOIN_GYM':
-          await sUpdateProfile(s.currentUserId, { gym_id: a.gymId })
+        case 'SEND_DM':
+          await sInsertDirectMessage({ id: a.id, gymId: me?.gymId, fromId: s.currentUserId, toId: a.toId, text: a.text })
+          break
+        case 'MARK_DMS_READ':
+          await sMarkDirectMessagesRead(a.fromId, s.currentUserId)
+          break
+        case 'ADD_BENCHMARK_DEF':
+          await sInsertBenchmarkDef({
+            id: a.id, gymId: me?.gymId, createdBy: s.currentUserId, name: a.def.name,
+            description: a.def.description, type: a.def.type, unit: a.def.unit,
+            higherIsBetter: a.def.higherIsBetter, scope: a.def.scope || 'gym',
+          })
+          break
+        case 'DELETE_BENCHMARK_DEF':
+          await sDeleteBenchmarkDef(a.defId)
+          break
+        case 'LOG_BENCHMARK':
+          await sInsertBenchmarkEntry({
+            id: a.id, gymId: me?.gymId, userId: s.currentUserId, benchmarkId: a.entry.benchmarkId,
+            value: a.entry.value, notes: a.entry.notes, date: a.entry.date,
+          })
+          break
+        case 'DELETE_BENCHMARK_ENTRY':
+          await sDeleteBenchmarkEntry(a.entryId)
+          break
+        case 'ADD_JOURNAL_ENTRY':
+          await sUpsertJournalEntry({ id: a.id, userId: s.currentUserId, ...a.entry })
+          break
+        case 'UPDATE_JOURNAL_ENTRY': {
+          const existing = (s.journalEntries || []).find(e => e.id === a.entryId)
+          await sUpsertJournalEntry({ id: a.entryId, userId: s.currentUserId, date: existing?.date, ...a.entry })
+          break
+        }
+        case 'DELETE_JOURNAL_ENTRY':
+          await sDeleteJournalEntry(a.entryId)
           break
         case 'UPDATE_PROFILE':
           await sUpdateProfile(a.userId, {
@@ -1381,53 +1528,46 @@ export function AppProvider({ children }) {
     try {
       const { data, error } = await sbSignIn(email, password)
       if (error) throw error
-      await hydrateFromSupabase(data.user.id, dispatch)
-      // Fallback: if profile row was missing, ensure user still gets logged in
-      if (!stateRef.current.users.find(u => u.id === data.user.id)) {
-        const fallbackName = data.user.email.split('@')[0]
-        dispatch({ type: 'HYDRATE_USER', user: {
-          id: data.user.id,
-          name: fallbackName,
-          email: data.user.email,
-          phone: '',
-          role: 'member',
-          initials: fallbackName.slice(0, 2).toUpperCase(),
-          gymId: null,
-          joinDate: new Date().toISOString().split('T')[0],
-        }})
+      let found = await hydrateFromSupabase(data.user.id, dispatch)
+      if (!found) {
+        // First sign-in after email confirmation: the profile couldn't be created at sign-up, so create it now
+        const md = data.user.user_metadata || {}
+        const name = (md.name || data.user.email.split('@')[0]).trim()
+        const role = ['coach', 'staff', 'member', 'nonmember'].includes(md.role) ? md.role : 'member'
+        await sInsertProfile({
+          id: data.user.id, name, phone: md.phone || '', role,
+          initials: name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+        })
+        found = await hydrateFromSupabase(data.user.id, dispatch)
+        if (!found) throw new Error('Your account setup could not be completed. Please try again.')
       }
-      dispatch({ type: 'LOGIN', userId: data.user.id })
       return data.user
     } finally {
       setAuthLoading(false)
     }
   }, [])
 
+  // Returns { needsConfirmation: true } when the project requires email confirmation before sign-in.
   const register = useCallback(async (userData) => {
     if (!isSupabaseEnabled) {
       dispatch({ type: 'REGISTER', user: userData })
-      return null
+      return {}
     }
     setAuthLoading(true)
     try {
-      const { data, error } = await sbSignUp(userData.email, userData.password)
-      if (error) throw error
-      const initials = userData.name.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
-      const { error: pErr } = await insertProfile({
-        id: data.user.id,
-        name: userData.name,
-        phone: userData.phone || '',
-        role: userData.role || 'member',
-        initials,
+      const role = userData.role || 'member'
+      const { data, error } = await sbSignUp(userData.email, userData.password, {
+        name: userData.name, phone: userData.phone || '', role,
       })
-      if (pErr) throw pErr
-      dispatch({ type: 'HYDRATE_USER', user: {
-        id: data.user.id, name: userData.name, email: userData.email,
-        phone: userData.phone || '', role: userData.role || 'member',
-        initials, gymId: null, joinDate: new Date().toISOString().split('T')[0],
-      }})
-      dispatch({ type: 'LOGIN', userId: data.user.id })
-      return data.user
+      if (error) throw error
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error('An account with this email already exists. Try signing in instead.')
+      }
+      if (!data.session) return { needsConfirmation: true }
+      const initials = userData.name.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+      await sInsertProfile({ id: data.user.id, name: userData.name, phone: userData.phone || '', role, initials })
+      await hydrateFromSupabase(data.user.id, dispatch)
+      return { user: data.user }
     } finally {
       setAuthLoading(false)
     }
@@ -1438,7 +1578,31 @@ export function AppProvider({ children }) {
     dispatch({ type: 'LOGOUT' })
   }, [])
 
-  // ── Join gym (Supabase-aware) ───────────────────────────────────────────────
+  // ── Create gym (coach) ──────────────────────────────────────────────────────
+  const createGym = useCallback(async (name) => {
+    const uid = stateRef.current.currentUserId
+    let gymId = 'gym-' + Date.now()
+    let joinCode = generateJoinCode()
+    let staffCode = generateJoinCode()
+    if (isSupabaseEnabled) {
+      let lastErr = null
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const { error } = await sbRaw.insertGym({ id: gymId, name, join_code: joinCode, staff_code: staffCode, created_by: uid })
+        if (!error) { lastErr = null; break }
+        lastErr = error
+        if (error.code !== '23505') break // only retry code collisions
+        joinCode = generateJoinCode(); staffCode = generateJoinCode()
+      }
+      if (lastErr) throw new Error(lastErr.message || 'Could not create your gym. Please try again.')
+      const { error: pErr } = await sbRaw.updateProfile(uid, { gym_id: gymId })
+      if (pErr) throw new Error(pErr.message || 'Could not finish setting up your gym. Please try again.')
+    }
+    dispatch({ type: 'CREATE_GYM', gymId, joinCode, staffCode, name })
+    if (isSupabaseEnabled) await hydrateFromSupabase(uid, dispatch)
+    return { id: gymId, joinCode, staffCode }
+  }, [])
+
+  // ── Join gym (member / staff) ───────────────────────────────────────────────
   const joinGym = useCallback(async (code) => {
     if (!isSupabaseEnabled) {
       const gym = stateRef.current.gyms.find(g => g.joinCode === code.trim().toUpperCase())
@@ -1446,13 +1610,8 @@ export function AppProvider({ children }) {
       dispatch({ type: 'JOIN_GYM', gymId: gym.id })
       return gym
     }
-    const { data: gym, error } = await getGymByCode(code.trim())
-    if (error || !gym) throw new Error("That code doesn't match any gym. Check with your coach and try again.")
-    // Add gym to local state and join
-    const localGym = { id: gym.id, name: gym.name, joinCode: gym.join_code, createdBy: gym.created_by, createdAt: gym.created_at }
-    dispatch({ type: 'HYDRATE', profile: { ...stateRef.current.users.find(u => u.id === stateRef.current.currentUserId), gym_id: gym.id }, gym: localGym, workouts: [], logs: [], members: [] })
-    await updateProfile(stateRef.current.currentUserId, { gym_id: gym.id })
-    // Now hydrate full gym data
+    const { data: gym, error } = await sbRaw.rpcJoinGym(code.trim())
+    if (error) throw new Error(error.message || "That code doesn't match any gym. Check with your coach and try again.")
     await hydrateFromSupabase(stateRef.current.currentUserId, dispatch)
     return gym
   }, [])
@@ -1474,6 +1633,9 @@ export function AppProvider({ children }) {
       register,
       logout,
       joinGym,
+      createGym,
+      recoveryMode,
+      clearRecovery: () => setRecoveryMode(false),
     }}>
       {children}
     </AppContext.Provider>

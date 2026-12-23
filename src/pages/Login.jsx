@@ -17,10 +17,8 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      const user = await login(email, password)
-      // Navigate based on role
-      const role = user?.role || state.users.find(u => u.email === email)?.role
-      navigate(role === 'coach' ? '/coach' : '/dashboard')
+      await login(email, password)
+      navigate('/') // the route guard sends each role to its own home (or to gym setup)
     } catch (err) {
       setError(err.message || 'Invalid email or password.')
     } finally {

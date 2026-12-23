@@ -11,8 +11,8 @@ export const supabase = (supabaseUrl && supabaseAnonKey)
 export const isSupabaseEnabled = Boolean(supabaseUrl && supabaseAnonKey)
 
 // ─── Auth ──────────────────────────────────────────────────────────────────────
-export async function sbSignUp(email, password) {
-  return supabase.auth.signUp({ email, password })
+export async function sbSignUp(email, password, meta = {}) {
+  return supabase.auth.signUp({ email, password, options: { data: meta } })
 }
 
 export async function sbSignIn(email, password) {
@@ -61,6 +61,10 @@ export async function insertGym(gym) {
 
 export async function getGymByCode(code) {
   return supabase.from('gyms').select('*').eq('join_code', code.toUpperCase()).single()
+}
+
+export async function rpcJoinGym(code) {
+  return supabase.rpc('join_gym_by_code', { p_code: code })
 }
 
 export async function getGymById(id) {
@@ -257,6 +261,73 @@ export async function getGymPrograms(gymId) {
   return supabase.from('programs').select('*').eq('gym_id', gymId)
 }
 
+// ─── Community / Direct Messages ──────────────────────────────────────────────
+export async function insertCommunityMessage(m) {
+  return supabase.from('community_messages').insert({
+    id: m.id, gym_id: m.gymId, user_id: m.userId,
+    user_name: m.userName, initials: m.initials, text: m.text,
+  })
+}
+export async function getGymCommunityMessages(gymId) {
+  return supabase.from('community_messages').select('*').eq('gym_id', gymId)
+    .order('created_at', { ascending: false }).limit(300)
+}
+export async function insertDirectMessage(m) {
+  return supabase.from('direct_messages').insert({
+    id: m.id, gym_id: m.gymId, from_id: m.fromId, to_id: m.toId, text: m.text, read: false,
+  })
+}
+export async function markDirectMessagesRead(fromId, toId) {
+  return supabase.from('direct_messages').update({ read: true })
+    .eq('from_id', fromId).eq('to_id', toId).eq('read', false)
+}
+export async function getUserDirectMessages(userId) {
+  return supabase.from('direct_messages').select('*')
+    .or(`from_id.eq.${userId},to_id.eq.${userId}`)
+    .order('created_at', { ascending: false }).limit(500)
+}
+
+// ─── Benchmarks ───────────────────────────────────────────────────────────────
+export async function insertBenchmarkDef(d) {
+  return supabase.from('benchmark_defs').insert({
+    id: d.id, gym_id: d.gymId, created_by: d.createdBy, name: d.name,
+    description: d.description || '', type: d.type, unit: d.unit,
+    higher_is_better: d.higherIsBetter, scope: d.scope || 'gym',
+  })
+}
+export async function deleteBenchmarkDef(id) {
+  return supabase.from('benchmark_defs').delete().eq('id', id)
+}
+export async function insertBenchmarkEntry(e) {
+  return supabase.from('benchmark_entries').insert({
+    id: e.id, gym_id: e.gymId, user_id: e.userId, benchmark_id: e.benchmarkId,
+    value: e.value, notes: e.notes || '', date: e.date,
+  })
+}
+export async function deleteBenchmarkEntry(id) {
+  return supabase.from('benchmark_entries').delete().eq('id', id)
+}
+export async function getGymBenchmarkDefs(gymId) {
+  return supabase.from('benchmark_defs').select('*').eq('gym_id', gymId)
+}
+export async function getGymBenchmarkEntries(gymId) {
+  return supabase.from('benchmark_entries').select('*').eq('gym_id', gymId)
+}
+
+// ─── Journal ──────────────────────────────────────────────────────────────────
+export async function upsertJournalEntry(e) {
+  return supabase.from('journal_entries').upsert({
+    id: e.id, user_id: e.userId, date: e.date, title: e.title || '',
+    content: e.content || '', mood: e.mood || null,
+  }, { onConflict: 'id' })
+}
+export async function deleteJournalEntry(id) {
+  return supabase.from('journal_entries').delete().eq('id', id)
+}
+export async function getUserJournalEntries(userId) {
+  return supabase.from('journal_entries').select('*').eq('user_id', userId)
+}
+
 // ─── Realtime Subscriptions ───────────────────────────────────────────────────
 export function subscribeToGymWorkouts(gymId, callback) {
   return supabase
@@ -266,6 +337,24 @@ export function subscribeToGymWorkouts(gymId, callback) {
       schema: 'public',
       table: 'workouts',
       filter: `gym_id=eq.${gymId}`,
+    }, callback)
+    .subscribe()
+}
+
+export function subscribeToGymTable(gymId, table, callback) {
+  return supabase
+    .channel(`${table}:${gymId}`)
+    .on('postgres_changes', {
+      event: '*', schema: 'public', table, filter: `gym_id=eq.${gymId}`,
+    }, callback)
+    .subscribe()
+}
+
+export function subscribeToMyDirectMessages(userId, callback) {
+  return supabase
+    .channel(`dm:${userId}`)
+    .on('postgres_changes', {
+      event: '*', schema: 'public', table: 'direct_messages', filter: `to_id=eq.${userId}`,
     }, callback)
     .subscribe()
 }

@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import ExerciseBuilder, { newEx, groupExercises, GROUP_STYLES } from '../components/ExerciseBuilder'
 import WarmupSection from '../components/WarmupSection'
+import InviteCard from '../components/InviteCard'
+import { Link } from 'react-router-dom'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -694,6 +696,48 @@ function OverviewTab({ gymWorkouts, gymUsers, gymLogs, state, currentUser }) {
 }
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
+function GettingStarted({ gym, hasMembers, hasProgram, hasWorkout }) {
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem('gymi_checklist_hidden') === '1' } catch { return false }
+  })
+  const steps = [
+    { done: hasMembers, label: 'Invite your members', hint: 'Share the invite link below', to: null },
+    { done: hasProgram, label: 'Build a program', hint: 'Weeks and days of training, reusable', to: '/programs' },
+    { done: hasWorkout, label: 'Put training on the calendar', hint: 'Post a workout, or deploy a program to everyone or one member', to: '/programs' },
+  ]
+  const allDone = steps.every(s => s.done)
+  if (hidden) return null
+  return (
+    <div className="space-y-4 mb-5">
+      {!allDone && (
+        <div className="card">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-sm font-bold text-white">Get your gym running</p>
+            <button
+              onClick={() => { try { localStorage.setItem('gymi_checklist_hidden', '1') } catch {}; setHidden(true) }}
+              className="text-xs text-gray-500 hover:text-gray-300"
+            >Hide</button>
+          </div>
+          <div className="space-y-2">
+            {steps.map((st, i) => (
+              <div key={i} className="flex items-start gap-3">
+                <CheckCircle2 className={`w-5 h-5 mt-0.5 flex-shrink-0 ${st.done ? 'text-green-400' : 'text-gray-700'}`} />
+                <div className="min-w-0">
+                  <p className={`text-sm font-semibold ${st.done ? 'text-gray-500 line-through' : 'text-gray-200'}`}>
+                    {st.to && !st.done ? <Link to={st.to} className="hover:text-orange-400">{st.label}</Link> : st.label}
+                  </p>
+                  {!st.done && <p className="text-xs text-gray-500">{st.hint}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {!hasMembers && <InviteCard gym={gym} />}
+    </div>
+  )
+}
+
 export default function CoachDashboard() {
   const { state, dispatch, currentUser, currentGym } = useApp()
   const [selectedDate, setSelectedDate] = useState(TODAY)
@@ -717,6 +761,15 @@ export default function CoachDashboard() {
           {wodWorkouts.length} WOD{wodWorkouts.length !== 1 ? 's' : ''} scheduled · {memberCount} members
         </p>
       </div>
+
+      {currentUser?.role === 'coach' && (
+        <GettingStarted
+          gym={currentGym}
+          hasMembers={gymUsers.some(u => u.role === 'member' || u.role === 'nonmember')}
+          hasProgram={state.programs.some(p => p.gymId === gymId)}
+          hasWorkout={gymWorkouts.length > 0}
+        />
+      )}
 
       {/* Main tab bar — staff coaches don't see Overview (revenue) */}
       <div className="flex bg-gray-800 rounded-xl p-1 mb-5 gap-1">

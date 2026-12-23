@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { Dumbbell, Users, UserCheck, ShieldCheck, Loader2, Clipboard } from 'lucide-react'
 
 export default function Register() {
   const { register, authLoading } = useApp()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const inviteCode = (params.get('code') || '').trim().toUpperCase().slice(0, 6)
+  const [confirmEmail, setConfirmEmail] = useState('')
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '' })
   const [accountType, setAccountType] = useState('member')
   const [error, setError] = useState('')
@@ -21,14 +24,16 @@ export default function Register() {
 
     setLoading(true)
     try {
-      await register({
+      if (inviteCode) { try { localStorage.setItem('gymi_invite', inviteCode) } catch {} }
+      const result = await register({
         name: form.name,
         email: form.email,
         phone: form.phone,
         password: form.password,
         role: accountType,
       })
-      // After register, user is logged in — go straight to gym setup
+      if (result?.needsConfirmation) { setConfirmEmail(form.email); return }
+      // Signed in — the route guard sends them to gym setup
       navigate(accountType === 'coach' ? '/create-gym' : '/join-gym')
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.')
@@ -39,10 +44,25 @@ export default function Register() {
 
   const accountTypes = [
     { role: 'coach',     icon: ShieldCheck, label: 'Coach / Owner',  sub: 'Create & manage your gym' },
-    { role: 'staff',     icon: Clipboard,   label: 'Staff Coach',     sub: 'Edit workouts & view members' },
+    { role: 'staff',     icon: Clipboard,   label: 'Staff Coach',     sub: 'Edit workouts & view members (needs the staff code)' },
     { role: 'member',    icon: UserCheck,   label: 'Gym Member',      sub: 'WOD + assigned programs' },
     { role: 'nonmember', icon: Users,       label: 'Non-Member',      sub: 'Assigned programs only' },
-  ]
+  ].filter(t => !(inviteCode && t.role === 'coach'))
+
+  if (confirmEmail) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-black px-4">
+        <div className="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-6 text-center">
+          <h1 className="text-xl font-black text-white mb-2">Check your email</h1>
+          <p className="text-gray-400 text-sm mb-5">
+            We sent a confirmation link to <span className="text-white">{confirmEmail}</span>.
+            Tap it, then sign in{inviteCode ? ' and you will be added to your gym automatically' : ''}.
+          </p>
+          <Link to="/login" className="btn-primary inline-block px-8 py-2.5 font-bold">Go to sign in</Link>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-black px-4 py-8">
@@ -54,6 +74,13 @@ export default function Register() {
           <h1 className="text-2xl font-black text-white tracking-tight">Gymi</h1>
           <p className="text-gray-400 text-sm mt-1">Create your account</p>
         </div>
+
+        {inviteCode && (
+          <div className="mb-4 bg-orange-500/10 border border-orange-500/30 rounded-xl px-4 py-3 text-center">
+            <p className="text-orange-300 text-sm font-semibold">You've been invited to a gym</p>
+            <p className="text-gray-400 text-xs mt-0.5">Create your login below and you'll join automatically.</p>
+          </div>
+        )}
 
         <div className="bg-gray-900 border border-gray-700 rounded-2xl p-5">
           {/* Account type */}
