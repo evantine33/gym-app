@@ -349,6 +349,7 @@ export default function Members() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all') // 'all' | 'member' | 'nonmember'
   const [tab, setTab] = useState('roster') // 'roster' | 'pairing'
+  const [showInvite, setShowInvite] = useState(false)
 
   const gymId = currentUser?.gymId
   const gymMembers = state.users.filter(u =>
@@ -373,10 +374,20 @@ export default function Members() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">
       {/* Header */}
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold">Members</h1>
-        <p className="text-gray-400 text-sm mt-0.5">{gymMembers.length} total in your gym</p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Members</h1>
+          <p className="text-gray-400 text-sm mt-0.5">{gymMembers.length} total in your gym</p>
+        </div>
+        {gymMembers.length > 0 && currentUser?.role === 'coach' && (
+          <button onClick={() => setShowInvite(v => !v)} className="btn-primary px-4 py-2 text-sm font-semibold">
+            {showInvite ? 'Close' : 'Invite'}
+          </button>
+        )}
       </div>
+      {showInvite && (
+        <div className="mb-5"><InviteCard gym={state.gyms.find(g => g.id === gymId)} /></div>
+      )}
 
       {/* Tab switcher */}
       <div className="flex gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1 mb-5">
