@@ -21,6 +21,8 @@ import Journal from './pages/Journal'
 import Store from './pages/Store'
 import Health from './pages/Health'
 import Nutrition from './pages/Nutrition'
+import Admin from './pages/Admin'
+import { Terms, Privacy } from './pages/Legal'
 import { Dumbbell } from 'lucide-react'
 
 // ─── Loading Screen ────────────────────────────────────────────────────────────
@@ -58,6 +60,8 @@ function AppRoutes() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/store" element={<Store />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -105,6 +109,9 @@ function AppRoutes() {
         <Route path="/health" element={<Health />} />
         <Route path="/nutrition" element={<Nutrition />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/admin" element={<Admin />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
     </Layout>

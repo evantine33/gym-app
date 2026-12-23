@@ -3,10 +3,10 @@ import { useApp } from '../context/AppContext'
 import {
   Dumbbell, LayoutDashboard, Users, Mail, UserCircle, ClipboardList,
   Layers, Copy, Check, UsersRound, TrendingUp, BookOpen, Bell, X,
-  Target, Menu, LogOut, NotebookPen, ShoppingBag, HeartPulse, Sun, Moon, Salad,
+  Building2, Target, Menu, LogOut, NotebookPen, ShoppingBag, HeartPulse, Sun, Moon, Salad,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { isSupabaseEnabled } from '../lib/supabase'
+import { isSupabaseEnabled, rpcIsPlatformAdmin } from '../lib/supabase'
 
 // The store has no payment or cloud storage behind it yet, so it only shows in demo mode
 const STORE_ENABLED = !isSupabaseEnabled
@@ -63,6 +63,13 @@ export default function Layout({ children }) {
     }
   }, [theme])
 
+  // Platform owner (you) gets an extra Owner link
+  const [isOwner, setIsOwner] = useState(false)
+  useEffect(() => {
+    if (!isSupabaseEnabled || !currentUser?.id) return
+    rpcIsPlatformAdmin().then(({ data }) => setIsOwner(data === true)).catch(() => {})
+  }, [currentUser?.id])
+
   const toggleTheme = () => {
     dispatch({ type: 'SET_THEME', theme: theme === 'dark' ? 'light' : 'dark' })
   }
@@ -117,7 +124,8 @@ export default function Layout({ children }) {
   ]
 
   const isCoachLike = currentUser.role === 'coach' || currentUser.role === 'staff'
-  const navItems = isCoachLike ? coachNav : memberNav
+  const baseNav = isCoachLike ? coachNav : memberNav
+  const navItems = isOwner ? [{ to: '/admin', icon: Building2, label: 'Owner' }, ...baseNav] : baseNav
 
   // ── Mobile: 3 primary tabs + "More" ──────────────────────────────────────
   const memberPrimary = [

@@ -328,6 +328,20 @@ export async function getUserJournalEntries(userId) {
   return supabase.from('journal_entries').select('*').eq('user_id', userId)
 }
 
+// ─── Platform owner ───────────────────────────────────────────────────────────
+export async function rpcIsPlatformAdmin() {
+  return supabase.rpc('is_platform_admin')
+}
+export async function rpcAdminOverview() {
+  return supabase.rpc('admin_overview')
+}
+export async function rpcAdminSetBilling(b) {
+  return supabase.rpc('admin_set_billing', {
+    p_gym_id: b.gymId, p_status: b.status, p_price_cents: b.priceCents,
+    p_plan: b.plan || '', p_notes: b.notes || '', p_trial_ends: b.trialEnds || null,
+  })
+}
+
 // ─── Realtime Subscriptions ───────────────────────────────────────────────────
 export function subscribeToGymWorkouts(gymId, callback) {
   return supabase
