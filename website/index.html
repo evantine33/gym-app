@@ -34,6 +34,28 @@
       -webkit-font-smoothing: antialiased;
     }
 
+
+    /* ── PRICING ── */
+    .pricing-section { background: var(--bg2); padding: 110px 5%; }
+    .pricing-header { text-align: center; max-width: 640px; margin: 0 auto 56px; }
+    .pricing-header h2 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.02em; margin: 14px 0; }
+    .pricing-header .section-sub { margin-left: auto; margin-right: auto; }
+    .pricing-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; max-width: 1150px; margin: 0 auto; }
+    .plan { background: var(--bg3); border: 1px solid var(--border); border-radius: 18px; padding: 28px 24px; display: flex; flex-direction: column; position: relative; }
+    .plan.popular { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange), 0 20px 60px var(--orange-glow); }
+    .plan-badge { position: absolute; top: -12px; left: 24px; background: var(--orange); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 12px; border-radius: 99px; }
+    .plan h3 { font-size: 1.1rem; font-weight: 700; }
+    .plan-price { margin: 14px 0 4px; font-size: 2.8rem; font-weight: 900; letter-spacing: -0.03em; }
+    .plan-price span { font-size: .95rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+    .plan-members { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+    .plan ul { list-style: none; margin-bottom: 26px; flex: 1; }
+    .plan li { font-size: .9rem; color: #d4d4d8; padding: 7px 0 7px 26px; position: relative; line-height: 1.4; }
+    .plan li::before { content: "✓"; position: absolute; left: 0; color: var(--orange); font-weight: 800; }
+    .plan .btn-primary, .plan .btn-ghost { justify-content: center; text-align: center; padding: 13px 18px; font-size: .95rem; }
+    .pricing-note { text-align: center; color: var(--muted); font-size: .88rem; margin-top: 30px; }
+    @media (max-width: 1000px) { .pricing-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .pricing-grid { grid-template-columns: 1fr; } .pricing-section { padding: 80px 5%; } }
+
     /* ── NAV ── */
     nav {
       position: fixed;
@@ -822,7 +844,9 @@
   <div class="nav-right">
     <a href="#features" class="nav-link">Features</a>
     <a href="#how-it-works" class="nav-link">How it works</a>
-    <a href="https://getgymi.ai/login" class="btn-nav">Log In →</a>
+    <a href="#pricing" class="nav-link">Pricing</a>
+    <a href="https://getgymi.ai/login" class="nav-link">Log In</a>
+    <a href="https://getgymi.ai/register" class="btn-nav">Start free trial →</a>
   </div>
 </nav>
 
@@ -837,7 +861,7 @@
   <h1>Where <span class="accent">serious coaches</span><br>build stronger gyms.</h1>
   <p class="hero-sub">Gymi gives you the tools to program smarter, manage your members, and build a gym community your athletes never want to leave.</p>
   <div class="hero-cta">
-    <a href="https://getgymi.ai/login" class="btn-primary">Start for free →</a>
+    <a href="https://getgymi.ai/register" class="btn-primary">Start free trial →</a>
     <a href="#how-it-works" class="btn-ghost">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>
       See how it works
@@ -1100,8 +1124,8 @@
       <div class="stat-label">focused on coaching</div>
     </div>
     <div class="stat-cell">
-      <div class="stat-num">$0</div>
-      <div class="stat-label">to get started today</div>
+      <div class="stat-num">14 days</div>
+      <div class="stat-label">free to try, no card</div>
     </div>
   </div>
 </section>
@@ -1122,6 +1146,50 @@
 </section>
 
 <!-- CTA -->
+<!-- PRICING -->
+<section class="pricing-section" id="pricing">
+  <div class="pricing-header reveal">
+    <span class="section-tag">Pricing</span>
+    <h2>Simple pricing for your gym</h2>
+    <p class="section-sub">One flat monthly price for your whole gym. Members join free with your invite link. 14-day free trial, cancel anytime.</p>
+  </div>
+  <div class="pricing-grid reveal">
+    <div class="plan">
+      
+      <h3>Starter</h3>
+      <div class="plan-price">$39<span> /month</span></div>
+      <div class="plan-members">Up to 30 members</div>
+      <ul><li>Unlimited programs &amp; workouts</li><li>Gym-wide or individual programming</li><li>Community chat &amp; messages</li></ul>
+      <a href="https://getgymi.ai/register" class="btn-ghost">Start 14-day free trial</a>
+    </div>
+    <div class="plan popular">
+      <span class="plan-badge">Most popular</span>
+      <h3>Growth</h3>
+      <div class="plan-price">$79<span> /month</span></div>
+      <div class="plan-members">Up to 100 members</div>
+      <ul><li>Everything in Starter</li><li>Benchmarks &amp; leaderboards</li><li>Staff coach accounts</li></ul>
+      <a href="https://getgymi.ai/register" class="btn-primary">Start 14-day free trial</a>
+    </div>
+    <div class="plan">
+      
+      <h3>Pro</h3>
+      <div class="plan-price">$149<span> /month</span></div>
+      <div class="plan-members">Up to 300 members</div>
+      <ul><li>Everything in Growth</li><li>Progress, health &amp; nutrition tracking</li><li>Priority support</li></ul>
+      <a href="https://getgymi.ai/register" class="btn-ghost">Start 14-day free trial</a>
+    </div>
+    <div class="plan">
+      
+      <h3>Unlimited</h3>
+      <div class="plan-price">$249<span> /month</span></div>
+      <div class="plan-members">Unlimited members</div>
+      <ul><li>Everything in Pro</li><li>No member cap</li><li>Onboarding help</li></ul>
+      <a href="https://getgymi.ai/register" class="btn-ghost">Start 14-day free trial</a>
+    </div>
+  </div>
+  <p class="pricing-note">No credit card needed to start your trial.</p>
+</section>
+
 <section class="cta-section">
   <div class="cta-card reveal">
     <div class="cta-glow"></div>
@@ -1129,10 +1197,10 @@
     <h2>Your gym deserves better software.</h2>
     <p class="section-sub">Join coaches who have made the switch. Set up your gym in minutes — no credit card required.</p>
     <div class="cta-btns">
-      <a href="https://getgymi.ai/login" class="btn-primary" style="font-size:1.05rem; padding: 16px 36px;">Create your gym free →</a>
+      <a href="https://getgymi.ai/register" class="btn-primary" style="font-size:1.05rem; padding: 16px 36px;">Start your free trial →</a>
       <a href="https://getgymi.ai/login" class="btn-ghost" style="font-size:1.05rem; padding: 16px 36px;">Log in</a>
     </div>
-    <p class="cta-note">Free to start · No setup fees · Cancel anytime</p>
+    <p class="cta-note">14-day free trial · No credit card · Cancel anytime</p>
   </div>
 </section>
 
@@ -1154,13 +1222,14 @@
         <a href="#features">Features</a>
         <a href="#how-it-works">How it works</a>
         <a href="https://getgymi.ai/login">Log in</a>
-        <a href="https://getgymi.ai/login">Sign up</a>
+        <a href="#pricing">Pricing</a>
+        <a href="https://getgymi.ai/register">Start free trial</a>
       </div>
     </div>
     <div>
       <div class="footer-col-title">For Coaches</div>
       <div class="footer-links">
-        <a href="https://getgymi.ai/login">Create a gym</a>
+        <a href="https://getgymi.ai/register">Create a gym</a>
         <a href="https://getgymi.ai/login">Manage members</a>
         <a href="https://getgymi.ai/login">Program workouts</a>
       </div>
@@ -1176,7 +1245,7 @@
   </div>
   <div class="footer-bottom">
     <div class="footer-copy">© 2026 <span class="footer-orange">Gymi</span>. Built for coaches who don't settle.</div>
-    <div class="footer-copy">Made with 🧡 for the fitness community</div>
+    <div class="footer-copy"><a href="/gym-terms" style="color:inherit">Terms</a> · <a href="/gym-privacy" style="color:inherit">Privacy</a></div>
   </div>
 </footer>
 

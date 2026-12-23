@@ -62,8 +62,8 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/pricing" element={<Pricing />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/gym-terms" element={<Terms />} />
+        <Route path="/gym-privacy" element={<Privacy />} />
         <Route path="/store" element={<Store />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -113,8 +113,8 @@ function AppRoutes() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/pricing" element={<Pricing />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/gym-terms" element={<Terms />} />
+        <Route path="/gym-privacy" element={<Privacy />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
     </Layout>

@@ -139,7 +139,7 @@ export default function Register() {
 
             <label className="flex items-start gap-2 text-xs text-gray-400">
               <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5" />
-              <span>I agree to the <Link to="/terms" target="_blank" className="text-orange-400 underline">Terms</Link> and <Link to="/privacy" target="_blank" className="text-orange-400 underline">Privacy Policy</Link>.</span>
+              <span>I agree to the <Link to="/gym-terms" target="_blank" className="text-orange-400 underline">Terms</Link> and <Link to="/gym-privacy" target="_blank" className="text-orange-400 underline">Privacy Policy</Link>.</span>
             </label>
             <button type="submit" disabled={loading || authLoading} className="btn-primary w-full py-2.5 mt-1 flex items-center justify-center gap-2">
               {(loading || authLoading) ? <><Loader2 className="w-4 h-4 animate-spin" /> Creating account…</> : 'Create Account'}

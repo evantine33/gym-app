@@ -35,7 +35,7 @@ export default function Pricing() {
         <div className="text-center text-sm text-gray-500 mt-10 space-y-1">
           <p>Members join free through your gym's invite link. You only pay for the gym.</p>
           {SUPPORT_EMAIL && <p>Questions? <a className="text-orange-400 underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>}
-          <p><Link to="/terms" className="underline">Terms</Link> · <Link to="/privacy" className="underline">Privacy</Link></p>
+          <p><Link to="/gym-terms" className="underline">Terms</Link> · <Link to="/gym-privacy" className="underline">Privacy</Link></p>
         </div>
       </div>
     </div>
