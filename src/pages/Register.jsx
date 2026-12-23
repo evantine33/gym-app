@@ -150,6 +150,7 @@ export default function Register() {
             Already have an account?{' '}
             <Link to="/login" className="text-orange-400 hover:text-orange-300 font-medium">Sign in</Link>
           </p>
+          {!inviteCode && <p className="text-center text-xs text-gray-600 mt-2">Opening a gym? <Link to="/pricing" className="underline">See pricing</Link></p>}
         </div>
       </div>
     </div>

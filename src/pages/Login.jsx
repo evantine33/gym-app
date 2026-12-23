@@ -113,6 +113,9 @@ export default function Login() {
                 Create account
               </Link>
             </p>
+            <p className="text-xs text-gray-600">
+              Gym owner? <Link to="/pricing" className="underline">See pricing</Link>
+            </p>
           </div>
         </div>
 
