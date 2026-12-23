@@ -8,7 +8,7 @@ import {
 import { useState, useEffect } from 'react'
 
 export default function Layout({ children }) {
-  const { currentUser, currentGym, dispatch, logout } = useApp()
+  const { currentUser, currentGym, dispatch, logout, syncError, clearSyncError } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const [codeCopied, setCodeCopied] = useState(false)
@@ -286,6 +286,15 @@ export default function Layout({ children }) {
 
       {/* ── Main content ── */}
       <main className="flex-1 md:ml-56">
+        {syncError && (
+          <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md bg-red-950 border border-red-700 text-red-100 rounded-xl px-4 py-3 shadow-xl flex items-start gap-3">
+            <div className="flex-1 text-sm">
+              <p className="font-semibold">Your last change did not save</p>
+              <p className="text-red-300 text-xs mt-0.5 break-words">{syncError.action}: {syncError.message}</p>
+            </div>
+            <button onClick={clearSyncError} className="text-red-300 hover:text-white text-lg leading-none">×</button>
+          </div>
+        )}
         {children}
       </main>
 

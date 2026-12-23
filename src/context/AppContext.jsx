@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef, useState, useCallback } from 'react'
 import { generateJoinCode } from '../utils/gymUtils'
+import * as sbRaw from '../lib/supabase'
 import {
   supabase, isSupabaseEnabled,
   sbSignIn, sbSignUp, sbSignOut, sbGetSession,
@@ -16,6 +17,32 @@ import {
 } from '../lib/supabase'
 
 const AppContext = createContext(null)
+
+// Supabase returns failures as { error } instead of throwing; make writes throw so they surface.
+const strict = (fn) => async (...args) => {
+  const res = await fn(...args)
+  if (res?.error) throw res.error
+  return res
+}
+const sInsertWorkout = strict(sbRaw.insertWorkout)
+const sUpdateWorkout = strict(sbRaw.updateWorkout)
+const sDeleteWorkout = strict(sbRaw.deleteWorkout)
+const sInsertGym = strict(sbRaw.insertGym)
+const sUpdateProfile = strict(sbRaw.updateProfile)
+const sUpsertWorkoutLog = strict(sbRaw.upsertWorkoutLog)
+const sUpsertHabitDef = strict(sbRaw.upsertHabitDef)
+const sDeleteHabitDef = strict(sbRaw.deleteHabitDef)
+const sUpsertHabitLog = strict(sbRaw.upsertHabitLog)
+const sDeleteHabitLog = strict(sbRaw.deleteHabitLog)
+const sUpsertHealthEntry = strict(sbRaw.upsertHealthEntry)
+const sDeleteHealthEntry = strict(sbRaw.deleteHealthEntry)
+const sUpsertProgressPhoto = strict(sbRaw.upsertProgressPhoto)
+const sDeleteProgressPhoto = strict(sbRaw.deleteProgressPhoto)
+const sUpsertNutritionGoals = strict(sbRaw.upsertNutritionGoals)
+const sUpsertNutritionLog = strict(sbRaw.upsertNutritionLog)
+const sDeleteNutritionLog = strict(sbRaw.deleteNutritionLog)
+const sUpsertProgram = strict(sbRaw.upsertProgram)
+const sDeleteProgram = strict(sbRaw.deleteProgram)
 
 // ─── Seed Data (Demo Gym) ─────────────────────────────────────────────────────
 const SEED_GYM_ID = 'gym-seed'
@@ -1087,6 +1114,7 @@ export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, getInitialState)
   const [authReady, setAuthReady] = useState(!isSupabaseEnabled) // if no Supabase, skip wait
   const [authLoading, setAuthLoading] = useState(false)
+  const [syncError, setSyncError] = useState(null)
   const stateRef = useRef(state)
   useEffect(() => { stateRef.current = state }, [state])
 
@@ -1170,34 +1198,34 @@ export function AppProvider({ children }) {
     try {
       switch (a.type) {
         case 'ADD_WORKOUT':
-          await insertWorkout({ ...a.workout, gymId: me?.gymId, createdBy: s.currentUserId })
+          await sInsertWorkout({ ...a.workout, gymId: me?.gymId, createdBy: s.currentUserId })
           break
         case 'UPDATE_WORKOUT':
-          await sbUpdateWorkout(a.workoutId, a.data)
+          await sUpdateWorkout(a.workoutId, a.data)
           break
         case 'DELETE_WORKOUT':
-          await sbDeleteWorkout(a.workoutId)
+          await sDeleteWorkout(a.workoutId)
           break
         case 'LOG_EXERCISE': {
           const logId = 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2)
-          await upsertWorkoutLog({ id: logId, userId: s.currentUserId, gymId: me?.gymId, ...a.log })
+          await sUpsertWorkoutLog({ id: logId, userId: s.currentUserId, gymId: me?.gymId, ...a.log })
           break
         }
         case 'CREATE_GYM':
-          await insertGym({ id: a.gymId, name: a.name, join_code: a.joinCode, created_by: s.currentUserId })
-          await updateProfile(s.currentUserId, { gym_id: a.gymId })
+          await sInsertGym({ id: a.gymId, name: a.name, join_code: a.joinCode, created_by: s.currentUserId })
+          await sUpdateProfile(s.currentUserId, { gym_id: a.gymId })
           break
         case 'JOIN_GYM':
-          await updateProfile(s.currentUserId, { gym_id: a.gymId })
+          await sUpdateProfile(s.currentUserId, { gym_id: a.gymId })
           break
         case 'UPDATE_PROFILE':
-          await updateProfile(a.userId, {
+          await sUpdateProfile(a.userId, {
             name: a.data.name, phone: a.data.phone,
           })
           break
         case 'ADD_HABIT_DEF':
           // Use pre-generated ID from action (set above before dispatch)
-          await upsertHabitDef({
+          await sUpsertHabitDef({
             id: a.id,
             userId: s.currentUserId,
             name: a.name,
@@ -1206,9 +1234,9 @@ export function AppProvider({ children }) {
           })
           break
         case 'DELETE_HABIT_DEF':
-          await deleteHabitDef(a.defId)
+          await sDeleteHabitDef(a.defId)
           // Also delete all logs for this habit
-          await deleteHabitLog(a.defId, s.currentUserId)
+          await sDeleteHabitLog(a.defId, s.currentUserId)
           break
         case 'TOGGLE_HABIT_LOG': {
           // Use pre-dispatch state (s = stateRef.current captured before dispatch)
@@ -1217,7 +1245,7 @@ export function AppProvider({ children }) {
             l => l.habitId === a.habitId && l.userId === s.currentUserId && l.date === a.date
           )
           if (existing) {
-            await upsertHabitLog({
+            await sUpsertHabitLog({
               id: existing.id,
               habitId: existing.habitId,
               userId: existing.userId,
@@ -1225,7 +1253,7 @@ export function AppProvider({ children }) {
               completed: !existing.completed,
             })
           } else {
-            await upsertHabitLog({
+            await sUpsertHabitLog({
               id: 'hlog-' + Date.now() + '-' + Math.random().toString(36).slice(2),
               habitId: a.habitId,
               userId: s.currentUserId,
@@ -1236,7 +1264,7 @@ export function AppProvider({ children }) {
           break
         }
         case 'ADD_HEALTH_ENTRY':
-          await upsertHealthEntry({
+          await sUpsertHealthEntry({
             id: a.id,
             userId: s.currentUserId,
             metric: a.metric,
@@ -1247,10 +1275,10 @@ export function AppProvider({ children }) {
           })
           break
         case 'DELETE_HEALTH_ENTRY':
-          await deleteHealthEntry(a.entryId)
+          await sDeleteHealthEntry(a.entryId)
           break
         case 'ADD_PROGRESS_PHOTO':
-          await upsertProgressPhoto({
+          await sUpsertProgressPhoto({
             id: a.id,
             userId: s.currentUserId,
             date: a.date,
@@ -1259,19 +1287,19 @@ export function AppProvider({ children }) {
           })
           break
         case 'DELETE_PROGRESS_PHOTO':
-          await deleteProgressPhoto(a.photoId)
+          await sDeleteProgressPhoto(a.photoId)
           break
         case 'SET_NUTRITION_GOALS':
-          await upsertNutritionGoals({ ...a.goals, userId: s.currentUserId })
+          await sUpsertNutritionGoals({ ...a.goals, userId: s.currentUserId })
           break
         case 'ADD_NUTRITION_LOG':
-          await upsertNutritionLog({ ...a.log, id: a.id, userId: s.currentUserId })
+          await sUpsertNutritionLog({ ...a.log, id: a.id, userId: s.currentUserId })
           break
         case 'DELETE_NUTRITION_LOG':
-          await deleteNutritionLog(a.logId)
+          await sDeleteNutritionLog(a.logId)
           break
         case 'ADD_PROGRAM': {
-          await upsertProgram({
+          await sUpsertProgram({
             id: a.id,
             gymId: me?.gymId || null,
             createdBy: s.currentUserId,
@@ -1283,11 +1311,11 @@ export function AppProvider({ children }) {
           break
         }
         case 'DELETE_PROGRAM':
-          await deleteProgram(a.programId)
+          await sDeleteProgram(a.programId)
           break
         case 'UPDATE_PROGRAM': {
           const prog = s.programs.find(p => p.id === a.programId)
-          if (prog) await upsertProgram({ ...prog, ...a.data })
+          if (prog) await sUpsertProgram({ ...prog, ...a.data })
           break
         }
         case 'ADD_PROGRAM_WORKOUT': {
@@ -1296,7 +1324,7 @@ export function AppProvider({ children }) {
           const key = String(a.week)
           const pw = { id: a.pwId, day: a.day, title: a.title, warmup: a.warmup || [], exercises: a.exercises }
           const newWeeks = { ...prog.weeks, [key]: [...(prog.weeks[key] || []), pw] }
-          await upsertProgram({ ...prog, weeks: newWeeks })
+          await sUpsertProgram({ ...prog, weeks: newWeeks })
           break
         }
         case 'DELETE_PROGRAM_WORKOUT': {
@@ -1304,7 +1332,7 @@ export function AppProvider({ children }) {
           if (!prog) break
           const key = String(a.week)
           const newWeeks = { ...prog.weeks, [key]: (prog.weeks[key] || []).filter(pw => pw.id !== a.pwId) }
-          await upsertProgram({ ...prog, weeks: newWeeks })
+          await sUpsertProgram({ ...prog, weeks: newWeeks })
           break
         }
         case 'UPDATE_PROGRAM_WORKOUT': {
@@ -1319,7 +1347,7 @@ export function AppProvider({ children }) {
                 : pw
             ),
           }
-          await upsertProgram({ ...prog, weeks: newWeeks })
+          await sUpsertProgram({ ...prog, weeks: newWeeks })
           break
         }
         case 'COPY_PROGRAM_WEEK': {
@@ -1329,12 +1357,13 @@ export function AppProvider({ children }) {
           const copied = srcWorkouts.map(pw => ({ ...pw, id: 'pw-' + Math.random().toString(36).slice(2) }))
           const destKey = String(a.toWeek)
           const newWeeks = { ...prog.weeks, [destKey]: [...(prog.weeks[destKey] || []), ...copied] }
-          await upsertProgram({ ...prog, weeks: newWeeks })
+          await sUpsertProgram({ ...prog, weeks: newWeeks })
           break
         }
       }
     } catch (err) {
-      console.error('Supabase sync error:', err)
+      console.error('Supabase sync error:', a.type, err)
+      setSyncError({ action: a.type, message: err?.message || String(err), at: Date.now() })
     }
   }, [])
 
@@ -1439,6 +1468,8 @@ export function AppProvider({ children }) {
       currentGym,
       authReady,
       authLoading,
+      syncError,
+      clearSyncError: () => setSyncError(null),
       login,
       register,
       logout,
