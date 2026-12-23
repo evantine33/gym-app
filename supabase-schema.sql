@@ -151,6 +151,7 @@ alter table public.profiles add constraint profiles_role_check
   check (role in ('coach', 'staff', 'member', 'nonmember', 'admin'));
 
 -- staff join with their own code so a member can't sign up as staff
+alter table public.gyms add column if not exists staff_code text;
 update public.gyms
    set staff_code = upper(substr(md5(random()::text || id), 1, 6))
  where staff_code is null;
@@ -363,5 +364,8 @@ do $$ declare t text; begin
     exception when duplicate_object then null; when undefined_object then null; end;
   end loop;
 end $$;
+
+-- make the API pick up new columns/tables/functions immediately
+notify pgrst, 'reload schema';
 
 commit;
